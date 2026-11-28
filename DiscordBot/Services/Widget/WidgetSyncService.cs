@@ -12,7 +12,9 @@ namespace OpenShock.DiscordBot.Services.Widget;
 /// Periodically pushes the OpenShock control stats of users who granted <c>application_identities.write</c> to
 /// their Discord profile widget. Each tick costs one stats request: the API only reports users whose stats changed
 /// since the previous cursor, and users seen for the first time get one full sync. A widget is only written when
-/// its data actually differs from what was last written.
+/// its data actually differs from what was last written. Every identity written is recorded in
+/// <see cref="OpenShockDiscordContext.WidgetIdentities"/> and deleted at Discord once the user unlinks, revokes or
+/// re-links another account, across restarts too.
 /// </summary>
 public sealed class WidgetSyncService : BackgroundService
 {
@@ -20,9 +22,6 @@ public sealed class WidgetSyncService : BackgroundService
     private readonly DiscordSocketClient _client;
     private readonly WidgetSyncConfig _config;
     private readonly ILogger<WidgetSyncService> _logger;
-
-    /// <summary>What was last written per Discord user, so unchanged data and stale identities can be detected.</summary>
-    private readonly Dictionary<ulong, SyncedWidget> _synced = [];
 
     private DateTime? _cursor;
 
@@ -79,26 +78,50 @@ public sealed class WidgetSyncService : BackgroundService
             .Where(x => IsSyncedServer(x.ApiServer))
             .ToDictionary(x => x.DiscordId, x => x.OpenshockId);
 
-        // Unlinked, revoked or re-linked to another OpenShock account: clear what we wrote for the old identity
-        foreach (var (discordId, synced) in _synced.ToArray())
-        {
-            if (authorized.TryGetValue(discordId, out var openShockId) && openShockId == synced.OpenShockId) continue;
+        // Persisted, so identities of users who unlinked while the bot was down are still cleaned up
+        var identities = await db.WidgetIdentities.ToDictionaryAsync(x => x.DiscordId, ct);
 
-            _synced.Remove(discordId);
-            await widgets.UpdateAsync(applicationId, discordId, synced.OpenShockId, new JsonObject(), ct);
+        // Unlinked, revoked or re-linked to another OpenShock account: delete the identity we created for the old
+        // account. Its row stays until Discord confirmed, so a failed delete is retried next tick.
+        foreach (var identity in identities.Values.ToArray())
+        {
+            if (authorized.TryGetValue(identity.DiscordId, out var openShockId) && openShockId == identity.OpenShockId)
+                continue;
+
+            var result = await widgets.DeleteAsync(applicationId, identity.DiscordId, identity.OpenShockId, ct);
+            // Forbidden: without the scope there is nothing left we're allowed to clean up
+            if (result == ProfileWidgetResult.Failed) continue;
+
+            db.WidgetIdentities.Remove(identity);
+            identities.Remove(identity.DiscordId);
         }
+
+        await db.SaveChangesAsync(ct);
+
+        // A re-linked user whose old identity couldn't be deleted yet would only get a 400, wait for the delete
+        var syncable = authorized
+            .Where(x => !identities.TryGetValue(x.Key, out var identity) || identity.OpenShockId == x.Value)
+            .ToArray();
+
+        // Users whose last written data is known only need their changes. Everyone else, and everyone after a
+        // restart (no cursor yet), gets a full sync.
+        var known = _cursor is null
+            ? []
+            : syncable.Where(x => identities.TryGetValue(x.Key, out var identity) && identity.Data is not null)
+                .Select(x => x.Value)
+                .ToArray();
+        var fresh = syncable.Select(x => x.Value).Except(known).ToArray();
 
         var updates = new List<UserControlStatTotals>();
         DateTime? cursor = null;
 
-        if (_cursor is { } since && _synced.Count > 0)
+        if (known.Length > 0)
         {
-            var changes = await stats.GetChangesAsync(since, _synced.Values.Select(x => x.OpenShockId).ToArray(), ct);
+            var changes = await stats.GetChangesAsync(_cursor, known, ct);
             updates.AddRange(changes.Users);
             cursor = changes.Cursor;
         }
 
-        var fresh = authorized.Where(x => !_synced.ContainsKey(x.Key)).Select(x => x.Value).ToArray();
         if (fresh.Length > 0)
         {
             var initial = await stats.GetChangesAsync(null, fresh, ct);
@@ -106,7 +129,7 @@ public sealed class WidgetSyncService : BackgroundService
             if (cursor is null || initial.Cursor < cursor) cursor = initial.Cursor;
         }
 
-        var discordIds = authorized.ToDictionary(x => x.Value, x => x.Key);
+        var discordIds = syncable.ToDictionary(x => x.Value, x => x.Key);
         var anySucceeded = false;
         var forbidden = new List<ulong>();
 
@@ -116,32 +139,41 @@ public sealed class WidgetSyncService : BackgroundService
 
             var data = BuildWidgetData(totals);
             var serialized = data.ToJsonString();
-            if (_synced.TryGetValue(discordId, out var synced) && synced.Data == serialized) continue;
+            identities.TryGetValue(discordId, out var identity);
+            if (identity?.Data == serialized) continue;
 
-            switch (await widgets.UpdateAsync(applicationId, discordId, totals.UserId, data, ct))
+            var result = await widgets.UpdateAsync(applicationId, discordId, totals.UserId, data, ct);
+            if (result == ProfileWidgetResult.Success)
             {
-                case ProfileWidgetResult.Success:
-                    anySucceeded = true;
-                    _synced[discordId] = new SyncedWidget(totals.UserId, serialized);
-                    break;
-                case ProfileWidgetResult.Forbidden:
-                    forbidden.Add(discordId);
-                    _synced.Remove(discordId);
-                    break;
-                default:
-                    // Forgotten users get a full sync next tick, which retries the write
-                    _synced.Remove(discordId);
-                    break;
+                anySucceeded = true;
+                if (identity is null)
+                {
+                    identity = new WidgetIdentity { DiscordId = discordId, OpenShockId = totals.UserId };
+                    db.WidgetIdentities.Add(identity);
+                    identities[discordId] = identity;
+                }
+
+                identity.Data = serialized;
+                identity.UpdatedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                if (result == ProfileWidgetResult.Forbidden) forbidden.Add(discordId);
+
+                // Unknown data means a full sync next tick, which retries the write. The row itself stays: the
+                // identity may exist and has to be deleted on unlink.
+                if (identity is not null) identity.Data = null;
             }
         }
 
+        await db.SaveChangesAsync(ct);
         if (cursor is not null) _cursor = cursor;
 
         if (forbidden.Count == 0) return;
 
         // A 403 doesn't say whether the user revoked the scope or the application may not write game stats at all
         // (e.g. its game isn't claimed). Only when other writes went through is it about these users; otherwise
-        // keep every grant and back off, the forgotten users get a full sync once the pause is over.
+        // keep every grant and back off, the users get a full sync once the pause is over.
         if (anySucceeded)
         {
             _logger.LogInformation("Dropping the profile widget grant of {Count} user(s) Discord refused", forbidden.Count);
@@ -186,6 +218,4 @@ public sealed class WidgetSyncService : BackgroundService
 
     private static void AddNumber(JsonArray fields, string name, JsonNode value) =>
         fields.Add(new JsonObject { ["type"] = 2, ["name"] = name, ["value"] = value });
-
-    private sealed record SyncedWidget(Guid OpenShockId, string Data);
 }

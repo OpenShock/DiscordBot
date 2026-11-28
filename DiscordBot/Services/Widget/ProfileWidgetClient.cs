@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -53,7 +54,32 @@ public sealed class ProfileWidgetClient
         _logger.LogWarning("Profile widget update for {DiscordId} failed with {Status}: {Error}",
             discordId, response.StatusCode, await response.Content.ReadAsStringAsync(ct));
 
-        return response.StatusCode == System.Net.HttpStatusCode.Forbidden
+        return response.StatusCode == HttpStatusCode.Forbidden
+            ? ProfileWidgetResult.Forbidden
+            : ProfileWidgetResult.Failed;
+    }
+
+    /// <summary>
+    /// Deletes the profile-only identity (provider type <c>NONE</c>) the first <see cref="UpdateAsync"/> created,
+    /// widget data included. Discord only accepts writes for the provider issued user id of an existing identity,
+    /// so the old one has to go before writing for another OpenShock account. An identity that's already gone
+    /// counts as deleted.
+    /// </summary>
+    public async Task<ProfileWidgetResult> DeleteAsync(ulong applicationId, ulong discordId, Guid openShockId,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"https://discord.com/api/v10/users/{discordId}/application-identities/{applicationId}/NONE/{openShockId}/delete");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bot", _config.Token);
+
+        using var response = await _http.SendAsync(request, ct);
+        if (response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound)
+            return ProfileWidgetResult.Success;
+
+        _logger.LogWarning("Profile widget identity delete for {DiscordId} failed with {Status}: {Error}",
+            discordId, response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+
+        return response.StatusCode == HttpStatusCode.Forbidden
             ? ProfileWidgetResult.Forbidden
             : ProfileWidgetResult.Failed;
     }

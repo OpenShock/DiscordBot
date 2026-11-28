@@ -64,7 +64,9 @@ to the OpenShock API's `POST /1/integrations/control-stats/changes`, authorized 
 granting `ControlStatsRead` (`bot:Widget:AutomationToken`, create it in the admin panel). The API answers with
 the lifetime totals of only those users whose stats changed since the previous cursor; users the bot sees for
 the first time get a full sync. A widget is only written when its data differs from what was last written,
-cleared when the user unlinks or re-links another account. A `403` from Discord only drops a user's grant when
+and every identity written is recorded in `widget_identities`. When the user unlinks, stops granting the scope
+or re-links another account, the bot deletes that Discord identity (retried until Discord confirms, also across
+restarts) before writing for the new account. A `403` from Discord only drops a user's grant when
 other writes in the same tick succeeded; if Discord refuses every write (the application itself isn't allowed to
 write game stats, e.g. the game isn't claimed) all grants are kept and sync pauses for `bot:Widget:ForbiddenPause`.
 Users linked to a server other than `bot:Widget:ApiServer` (default `https://api.openshock.app/`) are skipped.

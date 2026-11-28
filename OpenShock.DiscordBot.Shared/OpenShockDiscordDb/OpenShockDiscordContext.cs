@@ -27,6 +27,8 @@ public partial class OpenShockDiscordContext : DbContext
 
     public virtual DbSet<RejectedProfanitySuggestion> RejectedProfanitySuggestions { get; set; }
 
+    public virtual DbSet<WidgetIdentity> WidgetIdentities { get; set; }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)
@@ -234,6 +236,23 @@ public partial class OpenShockDiscordContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<WidgetIdentity>(entity =>
+        {
+            entity.HasKey(e => e.DiscordId).HasName("widget_identities_pkey");
+
+            entity.ToTable("widget_identities");
+
+            entity.Property(e => e.DiscordId).HasColumnName("discord_id");
+            entity.Property(e => e.OpenShockId).HasColumnName("openshock_id");
+            entity.Property(e => e.Data).HasColumnName("data");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("updated_at");
         });
 
         OnModelCreatingPartial(modelBuilder);
