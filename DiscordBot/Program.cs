@@ -111,7 +111,12 @@ builder.ConfigureServices((context, services) =>
             httpClient.DefaultRequestHeaders.Add(ControlStatsClient.AutomationTokenHeader,
                 discordBotConfig.Widget.AutomationToken);
     });
-    services.AddHttpClient<ProfileWidgetClient>();
+    services.AddHttpClient<ProfileWidgetClient>(httpClient =>
+    {
+        // Discord requires bots to identify as "DiscordBot ($url, $versionNumber)"
+        httpClient.DefaultRequestHeaders.Add("User-Agent",
+            $"DiscordBot (https://github.com/OpenShock/DiscordBot, {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0"})");
+    });
     services.AddHostedService<WidgetSyncService>();
 });
 
