@@ -1,4 +1,4 @@
-import { PUBLIC_API_BASE } from '$env/static/public';
+import { PUBLIC_API_BASE } from '$app/env/public';
 import type { CreateClientConfig } from './generated/client.gen';
 
 // The API serves its routes at root; the browser calls them under "/api" (the prefix Discord strips in

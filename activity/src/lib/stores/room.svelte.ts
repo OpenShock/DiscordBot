@@ -1,4 +1,4 @@
-import type { Participant, ShockDeliveredEvent } from '$lib/types';
+import type { Participant, ShockDeliveredEvent } from '#lib/types.ts';
 
 export interface RoomMember {
   discordId: string;

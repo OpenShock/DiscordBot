@@ -1,4 +1,6 @@
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { playwright } from '@vitest/browser-playwright';
 import devtoolsJson from 'vite-plugin-devtools-json';
@@ -20,7 +22,16 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [tailwindcss(), sveltekit(), devtoolsJson()],
+  plugins: [
+    tailwindcss(),
+    sveltekit({
+      preprocess: vitePreprocess(),
+      // The Cloudflare adapter adds Cloudflare's Vite plugin, which rejects Vitest's node test
+      // environment. Unit tests don't need an adapter.
+      adapter: process.env.VITEST ? undefined : adapter(),
+    }),
+    devtoolsJson(),
+  ],
   server: {
     // Accept the tunnel host (e.g. *.trycloudflare.com) that Discord's URL override points at.
     allowedHosts: true,

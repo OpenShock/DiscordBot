@@ -1,11 +1,11 @@
 <script lang="ts">
   import '../app.css';
-  import logo from '$lib/assets/NavbarLogoSpin.svg';
+  import logo from '#lib/assets/NavbarLogoSpin.svg';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
-  import { initDiscord } from '$lib/discord';
-  import { session } from '$lib/stores/session.svelte';
+  import { initDiscord } from '#lib/discord.ts';
+  import { session } from '#lib/stores/session.svelte.ts';
   import { Button } from '@openshock/svelte-core/components/ui/button';
   import * as Avatar from '@openshock/svelte-core/components/ui/avatar';
   import { Toaster } from '@openshock/svelte-core/components/ui/sonner';

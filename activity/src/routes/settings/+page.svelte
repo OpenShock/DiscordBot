@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '$lib/api';
-  import { session } from '$lib/stores/session.svelte';
-  import { room, setConsent as setRoomConsent } from '$lib/stores/room.svelte';
-  import type { MeResponse, ShockerDto, WhitelistEntry } from '$lib/types';
+  import { api } from '#lib/api/index.ts';
+  import { session } from '#lib/stores/session.svelte.ts';
+  import { room, setConsent as setRoomConsent } from '#lib/stores/room.svelte.ts';
+  import type { MeResponse, ShockerDto, WhitelistEntry } from '#lib/types.ts';
   import * as Tabs from '@openshock/svelte-core/components/ui/tabs';
   import * as Card from '@openshock/svelte-core/components/ui/card';
   import { Button } from '@openshock/svelte-core/components/ui/button';

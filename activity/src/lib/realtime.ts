@@ -1,13 +1,13 @@
-import { PUBLIC_API_BASE } from '$env/static/public';
 import {
   applyRoster,
   markHubLeft,
   onShock,
   setConsent,
   upsertHubParticipant,
-} from '$lib/stores/room.svelte';
-import { session } from '$lib/stores/session.svelte';
-import type { ConsentChangedEvent, Participant, ShockDeliveredEvent } from '$lib/types';
+} from '#lib/stores/room.svelte.ts';
+import { session } from '#lib/stores/session.svelte.ts';
+import type { ConsentChangedEvent, Participant, ShockDeliveredEvent } from '#lib/types.ts';
+import { PUBLIC_API_BASE } from '$app/env/public';
 import * as signalR from '@microsoft/signalr';
 
 const BASE = PUBLIC_API_BASE;
