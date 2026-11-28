@@ -10,7 +10,7 @@ and shock each other in real time, governed by a consent model.
 Discord client (voice channel)
         │  loads iframe (Embedded App SDK: OAuth, instanceId, participants)
         ▼
-<APP_ID>.discordsays.com ── two URL mappings ──┬─ "/"    → activity.openshock.app      (Cloudflare Pages)
+<APP_ID>.discordsays.com ── two URL mappings ──┬─ "/"    → activity.openshock.app      (Cloudflare Workers)
         (browser fetches /api/… , SignalR)     └─ "/api" → activity-api.openshock.app  (cloudflared → k8s)
                                                               │  (Discord strips the "/api" prefix)
    SvelteKit SPA ──Bearer JWT──────────────────────────────► ASP.NET BFF
@@ -54,7 +54,21 @@ live in `appsettings.json`; secrets come from user-secrets (local) or env vars
 
 ## Hosting
 
-- **Frontend:** Cloudflare Pages project (build `activity/`, adapter-cloudflare) on `activity.openshock.app`.
+- **Frontend:** Cloudflare Worker `openshock-discord-activity` serving static assets only (no Worker code;
+  the app is client-only), configured in [`activity/wrangler.jsonc`](../activity/wrangler.jsonc), on
+  `activity.openshock.app`. SvelteKit 3's adapter-cloudflare no longer supports Cloudflare Pages.
+  Deployed with **Workers Builds** (Cloudflare's Git integration), set up in the dashboard:
+
+  | Setting | Value |
+  | --- | --- |
+  | Root directory | `activity` |
+  | Build command | `pnpm build` |
+  | Deploy command | `npx wrangler deploy` |
+  | Non-production branch deploy command | `npx wrangler versions upload` (preview URL per branch) |
+  | Build variables | `PUBLIC_DISCORD_CLIENT_ID`, `PUBLIC_API_BASE` (`/api`). Build-time only, they are baked into the bundle. |
+
+  `activity.openshock.app` is attached as a **Custom Domain** on the Worker (Settings → Domains & Routes).
+  Manual deploy: `pnpm run deploy` from `activity/` (needs `wrangler login`).
 - **Backend:** `OpenShock.Activity.Api` in Kubernetes, exposed to Cloudflare via **cloudflared** on
   `activity-api.openshock.app`. See [`deploy/cloudflared-activity-api.yaml`](../deploy/cloudflared-activity-api.yaml)
   and [`OpenShock.Activity.Api/Dockerfile`](../OpenShock.Activity.Api/Dockerfile). WebSockets (SignalR)

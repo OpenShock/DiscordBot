@@ -1,0 +1,13 @@
+// Cloudflare Workers (static assets only) deployment of the Activity frontend.
+// The app is client-only (ssr = false), so the adapter runs with `worker: false` and no Worker code is
+// deployed: Cloudflare serves the built files, and unknown paths fall back to the SPA's index.html.
+// The adapter writes the final deploy config (assets directory etc.) during `vite build`, and
+// `wrangler deploy` picks it up from there.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "openshock-discord-activity",
+  "compatibility_date": "2026-11-28",
+  "assets": {
+    "not_found_handling": "single-page-application",
+  },
+}

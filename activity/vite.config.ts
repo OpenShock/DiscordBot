@@ -26,9 +26,10 @@ export default defineConfig({
     tailwindcss(),
     sveltekit({
       preprocess: vitePreprocess(),
-      // The Cloudflare adapter adds Cloudflare's Vite plugin, which rejects Vitest's node test
-      // environment. Unit tests don't need an adapter.
-      adapter: process.env.VITEST ? undefined : adapter(),
+      // Deployed as static assets on Cloudflare Workers (see wrangler.jsonc). The app is client-only,
+      // so there is no Worker to build. The adapter adds Cloudflare's Vite plugin, which rejects
+      // Vitest's node test environment, and unit tests don't need an adapter.
+      adapter: process.env.VITEST ? undefined : adapter({ worker: false }),
     }),
     devtoolsJson(),
   ],
