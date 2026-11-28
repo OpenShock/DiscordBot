@@ -26,6 +26,9 @@ public sealed class WidgetSyncService : BackgroundService
 
     private DateTime? _cursor;
 
+    /// <summary>Set when Discord refused every write, see <see cref="WidgetSyncConfig.ForbiddenPause"/>.</summary>
+    private DateTime _pausedUntil;
+
     public WidgetSyncService(IServiceProvider services, DiscordSocketClient client, DiscordBotConfig config,
         ILogger<WidgetSyncService> logger)
     {
@@ -59,6 +62,8 @@ public sealed class WidgetSyncService : BackgroundService
 
     private async Task SyncAsync(CancellationToken ct)
     {
+        if (DateTime.UtcNow < _pausedUntil) return;
+
         // The bot user's id is the application id, unknown until the gateway logged in
         if (_client.CurrentUser is not { } bot) return;
         var applicationId = bot.Id;
@@ -102,6 +107,9 @@ public sealed class WidgetSyncService : BackgroundService
         }
 
         var discordIds = authorized.ToDictionary(x => x.Value, x => x.Key);
+        var anySucceeded = false;
+        var forbidden = new List<ulong>();
+
         foreach (var totals in updates)
         {
             if (!discordIds.TryGetValue(totals.UserId, out var discordId)) continue;
@@ -113,12 +121,12 @@ public sealed class WidgetSyncService : BackgroundService
             switch (await widgets.UpdateAsync(applicationId, discordId, totals.UserId, data, ct))
             {
                 case ProfileWidgetResult.Success:
+                    anySucceeded = true;
                     _synced[discordId] = new SyncedWidget(totals.UserId, serialized);
                     break;
-                case ProfileWidgetResult.Unauthorized:
+                case ProfileWidgetResult.Forbidden:
+                    forbidden.Add(discordId);
                     _synced.Remove(discordId);
-                    await db.Users.Where(x => x.DiscordId == discordId)
-                        .ExecuteUpdateAsync(s => s.SetProperty(x => x.WidgetAuthorized, false), ct);
                     break;
                 default:
                     // Forgotten users get a full sync next tick, which retries the write
@@ -128,6 +136,25 @@ public sealed class WidgetSyncService : BackgroundService
         }
 
         if (cursor is not null) _cursor = cursor;
+
+        if (forbidden.Count == 0) return;
+
+        // A 403 doesn't say whether the user revoked the scope or the application may not write game stats at all
+        // (e.g. its game isn't claimed). Only when other writes went through is it about these users; otherwise
+        // keep every grant and back off, the forgotten users get a full sync once the pause is over.
+        if (anySucceeded)
+        {
+            _logger.LogInformation("Dropping the profile widget grant of {Count} user(s) Discord refused", forbidden.Count);
+            await db.Users.Where(x => forbidden.Contains(x.DiscordId))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.WidgetAuthorized, false), ct);
+        }
+        else
+        {
+            _pausedUntil = DateTime.UtcNow + _config.ForbiddenPause;
+            _logger.LogError(
+                "Discord refused all {Count} profile widget write(s) with 403, the application is likely not allowed to write game stats (is the game claimed?). Pausing widget sync until {PausedUntil:u}, user grants are kept",
+                forbidden.Count, _pausedUntil);
+        }
     }
 
     private bool IsSyncedServer(string apiServer) =>

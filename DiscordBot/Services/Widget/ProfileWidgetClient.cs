@@ -9,8 +9,11 @@ public enum ProfileWidgetResult
 {
     Success,
 
-    /// <summary>The user no longer grants <c>application_identities.write</c>, stop writing until they do again.</summary>
-    Unauthorized,
+    /// <summary>
+    /// Discord answered 403. Either the user no longer grants <c>application_identities.write</c>, or the whole
+    /// application isn't allowed to write game stats (e.g. the game isn't claimed); the response doesn't tell which.
+    /// </summary>
+    Forbidden,
 
     /// <summary>Anything else (rate limits, outages), worth retrying later.</summary>
     Failed
@@ -51,7 +54,7 @@ public sealed class ProfileWidgetClient
             discordId, response.StatusCode, await response.Content.ReadAsStringAsync(ct));
 
         return response.StatusCode == System.Net.HttpStatusCode.Forbidden
-            ? ProfileWidgetResult.Unauthorized
+            ? ProfileWidgetResult.Forbidden
             : ProfileWidgetResult.Failed;
     }
 }

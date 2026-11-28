@@ -17,4 +17,10 @@ public sealed class WidgetSyncConfig
     public string? AutomationToken { get; init; }
 
     public TimeSpan Interval { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// How long to stop syncing when Discord refuses every write of a tick with 403, which means the application
+    /// itself may not write game stats (e.g. its game isn't claimed) rather than individual users having revoked.
+    /// </summary>
+    public TimeSpan ForbiddenPause { get; init; } = TimeSpan.FromHours(1);
 }
