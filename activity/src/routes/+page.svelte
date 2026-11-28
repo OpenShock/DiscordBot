@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { api } from '$lib/api';
-  import { session } from '$lib/stores/session.svelte';
-  import { room, pushFeed, type RoomMember } from '$lib/stores/room.svelte';
-  import type { ControlType, ShockMode } from '$lib/types';
+  import { api } from '#lib/api/index.ts';
+  import { session } from '#lib/stores/session.svelte.ts';
+  import { room, pushFeed, type RoomMember } from '#lib/stores/room.svelte.ts';
+  import type { ControlType, ShockMode } from '#lib/types.ts';
   import { toast } from 'svelte-sonner';
   import { Button } from '@openshock/svelte-core/components/ui/button';
   import * as Card from '@openshock/svelte-core/components/ui/card';

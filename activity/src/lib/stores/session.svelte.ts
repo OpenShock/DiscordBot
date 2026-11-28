@@ -1,4 +1,4 @@
-import type { AuthUser } from '$lib/types';
+import type { AuthUser } from '#lib/types.ts';
 
 export type SessionStatus = 'connecting' | 'ready' | 'error';
 

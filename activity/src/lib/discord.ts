@@ -1,8 +1,8 @@
-import { PUBLIC_DISCORD_CLIENT_ID } from '$env/static/public';
-import { api } from '$lib/api';
-import { connectRealtime } from '$lib/realtime';
-import { setDiscordParticipants } from '$lib/stores/room.svelte';
-import { session } from '$lib/stores/session.svelte';
+import { api } from '#lib/api/index.ts';
+import { connectRealtime } from '#lib/realtime.ts';
+import { setDiscordParticipants } from '#lib/stores/room.svelte.ts';
+import { session } from '#lib/stores/session.svelte.ts';
+import { PUBLIC_DISCORD_CLIENT_ID } from '$app/env/public';
 import { DiscordSDK, type Types } from '@discord/embedded-app-sdk';
 
 const CLIENT_ID = PUBLIC_DISCORD_CLIENT_ID;

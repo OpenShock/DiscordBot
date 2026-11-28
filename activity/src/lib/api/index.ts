@@ -1,4 +1,4 @@
-import { session } from '$lib/stores/session.svelte';
+import { session } from '#lib/stores/session.svelte.ts';
 import { client } from './generated/client.gen';
 import {
   deleteLink,

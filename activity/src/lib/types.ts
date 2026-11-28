@@ -8,7 +8,7 @@ export type {
   ShockMode,
   ShockerDto,
   WhitelistEntryDto as WhitelistEntry,
-} from '$lib/api/generated';
+} from '#lib/api/generated/index.ts';
 
 // SignalR event payloads (RoomHub) are not part of the REST API, so they stay hand-written here.
 // All Discord IDs are strings (64-bit snowflakes exceed JS's safe-integer range).
