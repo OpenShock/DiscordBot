@@ -10,6 +10,8 @@
     "enabled": true,
     "automerge": true
   },
+  "cloneSubmodules": true,
+  "cloneSubmodulesFilter": ["activity/packages/svelte-core"],
   "customManagers": [
     {
       "customType": "regex",
@@ -69,6 +71,12 @@
       "description": "The .NET SDK pin and the .NET images must move together, and are bumped by hand",
       "matchPackageNames": ["dotnet-sdk", "mcr.microsoft.com/dotnet/sdk", "mcr.microsoft.com/dotnet/aspnet", "mcr.microsoft.com/dotnet/runtime"],
       "groupName": "dotnet sdk and images",
+      "automerge": false
+    },
+    {
+      "description": "Prettier and its plugins reformat the code when bumped, and Renovate cannot run the formatter, so they get their own PR for a human to format",
+      "matchPackageNames": ["prettier", "prettier-plugin-*"],
+      "groupName": "prettier",
       "automerge": false
     }
   ]
